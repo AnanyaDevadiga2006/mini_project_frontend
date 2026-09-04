@@ -231,8 +231,8 @@ This project is part of an academic mini-project. Please contact the authors for
 
 Developed as a mini-project for arecanut disease detection using mobile and UAV-based remote sensing technologies.
 by:
-Shubham R Chowta
-Ananya devadiga 
-Abhishek bhat
-Sampath
+Shubham R Chowta ,
+Ananya devadiga , 
+Abhishek bhat ,
+Sampath ,
 
