@@ -117,7 +117,12 @@ mini_project_frontend/
    npx expo start
    ```
 
-4. **Run on a device**
+4. **Run in a browser** (the app UI is available; AI scanning requires a native build)
+   ```bash
+   npx expo start --web
+   ```
+
+5. **Run on a device**
    - Scan the QR code with **Expo Go** (limited features), or
    - Press `a` to launch on a connected **Android device/emulator**, or
    - Build a [development build](https://docs.expo.dev/develop/development-builds/introduction/) for full native module support:
@@ -127,6 +132,7 @@ mini_project_frontend/
 
 > [!IMPORTANT]
 > A **development build** (`expo run:android`) is required for the TFLite model and camera to work. Expo Go does not support native modules like `react-native-fast-tflite`.
+> The browser build provides the app UI, but disease scanning is available only in a native Android or iOS development build.
 
 ---
 
@@ -226,6 +232,9 @@ Chatbot data is defined in `data/chatbotData.ts` and can be easily extended with
 This project is part of an academic mini-project. Please contact the authors for usage permissions.
 
 ---
+
+
+
 
 ## 👥 Authors
 

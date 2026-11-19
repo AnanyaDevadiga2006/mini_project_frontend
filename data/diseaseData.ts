@@ -1,22 +1,14 @@
-// data/diseaseData.js
+// data/diseaseData.ts
 
 /**
- * This file contains the detailed information for all arecanut diseases
- * and classifications supported by the TFLite model.
- *
- * The keys (e.t., 'Mahali_Koleroga', 'Healthy_Leaf') MUST exactly 
- * match the class names your model predicts.
- *
- * 'fertilizer' can also be read as 'treatment' or 'management'.
- * 'productImage' is a placeholder. Use: require('../assets/products/my_image.png')
- * 'reminderInfo' is the default text used to create a new reminder.
+ * Detailed information for all arecanut palm diseases
+ * and classifications supported by the model.
  */
 
-export default {
+const baseData = {
   // ------------------------------------
   // HEALTHY CLASSES
   // ------------------------------------
-
   "Healthy_Leaf": {
     reason: "No disease detected.",
     description:
@@ -60,77 +52,89 @@ export default {
   // ------------------------------------
   // DISEASE / PEST CLASSES
   // ------------------------------------
-
   "Mahali_Koleroga": {
     reason:
-      "Caused by the fungus *Phytophthora*. It is most common during the monsoon season with heavy rainfall.",
+      "Caused by the fungus Phytophthora meadii. It is most destructive during continuous monsoon rains.",
     description:
-      "This disease, also known as Mahali, leads to nut shedding and blackening. Infected nuts are covered in a white fungal growth and fall off the bunch prematurely.",
+      "This disease, also known as Koleroga or Mahali, causes water-soaked dark lesions, white fungal bloom, and premature shedding of developing nuts.",
     fertilizer:
-      "Management: Spray 1% Bordeaux mixture on all bunches. Remove and destroy all fallen, infected nuts (field sanitation).",
-    productImage: null, // e.g., require('../assets/products/bordeaux_mixture.png')
+      "Management: Spray 1% Bordeaux mixture on all bunches before monsoon and repeat mid-monsoon. Collect and destroy all fallen, infected nuts.",
+    productImage: null,
     reminderInfo:
       "Apply 1% Bordeaux mixture spray as a prophylactic before the monsoon.",
   },
 
   "Stem_bleeding": {
     reason:
-      "Caused by the fungus *Thielaviopsis paradoxa*, which enters through wounds or cracks on the trunk.",
+      "Caused by the fungus Thielaviopsis paradoxa, which enters through wounds or cracks on the trunk.",
     description:
-      "Dark, sunken lesions appear on the trunk, oozing a dark 'gum' or reddish-brown liquid. This can weaken the trunk and, if it girdles the tree, kill it.",
+      "Dark, sunken lesions appear on the trunk, oozing a dark reddish-brown gum-like liquid. Severely weakens the trunk and reduces yield.",
     fertilizer:
-      "Management: Scrape off the affected, discolored tissue completely. Apply a fungicide paste (like Bordeaux paste or Copper Oxychloride) to the wound.",
-    productImage: null, // e.g., require('../assets/products/bordeaux_paste.png')
+      "Management: Scrape off affected discolored bark down to healthy tissue. Apply Bordeaux paste or Copper Oxychloride. Drench root zone with Carbendazim.",
+    productImage: null,
     reminderInfo:
       "Inspect tree trunks for new lesions. Re-apply fungicide paste to wounds after rains.",
   },
 
   "bud borer": {
     reason:
-      "Caused by an insect pest (e.g., Arecanut Spindle Bug, 'Sophiella') whose larvae bore into the tender spindle or bud.",
+      "Caused by insect pest larvae (Arecanut Spindle Bug / Sophiella) boring into the tender spindle or crown bud.",
     description:
-      "You will see small holes in the new spear leaf. When the leaf opens, it has a 'shot-hole' appearance. Severe infestation can damage the growing point (bud) and kill the palm.",
+      "Produces linear 'shot-hole' perforations on emergent fronds. Severe infestations kill the central growing shoot, leading to palm death.",
     fertilizer:
-      "Management: Apply a recommended systemic insecticide (e.g., containing Imidacloprid or Thiamethoxam) to the leaf axils. Remove and burn heavily infested material.",
-    productImage: null, // e.g., require('../assets/products/insecticide.png')
+      "Management: Apply systemic insecticide (Imidacloprid 17.8 SL @ 0.5ml/L or Chlorantraniliprole) into leaf axils. Remove and burn heavily infested material.",
+    productImage: null,
     reminderInfo:
       "Inspect new spear leaves for shot-holes. Apply insecticide during peak infestation periods.",
   },
 
   "stem cracking": {
     reason:
-      "Often a symptom of Boron (a micronutrient) deficiency. It can also be caused by sudden, extreme changes in soil moisture or physical injury.",
+      "Often caused by severe Boron deficiency combined with sudden fluctuations in soil moisture and hot sun exposure.",
     description:
-      "The trunk develops vertical cracks. These can be shallow or deep. These cracks weaken the tree and create entry points for fungi, leading to other diseases like stem bleeding.",
+      "Longitudinal fissures and splits form along the trunk. These weaken the palm structurally and serve as entry points for stem bleeding pathogens.",
     fertilizer:
-      "Management: Apply Borax (Boron supplement) to the soil, based on soil testing (e.g., 25-50g per palm). Maintain consistent irrigation to avoid moisture stress.",
-    productImage: null, // e.g., require('../assets/products/borax.png')
+      "Management: Apply Borax (25-50g per palm annually). Maintain consistent irrigation and organic mulching to prevent moisture stress.",
+    productImage: null,
     reminderInfo:
       "Apply Boron supplement once per year. Check and maintain consistent irrigation.",
   },
 
   "yellow leaf disease": {
     reason:
-      "Caused by a combination of root infections (Phytoplasma) and nutrient deficiency, often related to poor soil drainage.",
+      "Associated with phytoplasma infection and chronic micronutrient depletion in acidic, waterlogged soils.",
     description:
-      "Leaves, starting from the oldest, turn yellow from the tips. The tree's crown may reduce in size, and nut yield will be poor. It is a slow, systemic decline.",
+      "Yellowing starts from the lower leaves and ascends upward. Leaves turn golden yellow, crown size reduces drastically, and nuts become black and kernel dries.",
     fertilizer:
-      "Management: Improve soil drainage. Apply balanced, recommended NPK fertilizers plus micronutrients (especially Magnesium, Boron, Zinc). There is no cure, but management can slow it.",
-    productImage: null, // e.g., require('../assets/products/npk_fertilizer.png')
+      "Management: Improve drainage channels. Apply balanced NPK fertilizers (100:40:140g) plus Magnesium Sulphate (500g) and organic compost.",
+    productImage: null,
     reminderInfo:
       "Apply NPK and micronutrient fertilizer mix every 6 months. Improve soil drainage.",
   },
 
-  // ------------------------------------
-  // FALLBACK CLASS
-  // ------------------------------------
-
   "Unknown": {
     reason: "No disease information available.",
     description:
-      "The disease could not be identified from the image, or it is not in our database. Please try taking a clearer picture.",
+      "The disease could not be identified from the image. Please take a clearer, close-up photo of the affected leaf, nut, or trunk.",
     fertilizer: "No recommendation available. Monitor the tree closely.",
     productImage: null,
     reminderInfo: "No reminder available.",
   },
 };
+
+// Aliases for friendly names
+const diseaseData: Record<string, any> = {
+  ...baseData,
+  "Healthy Leaf": baseData["Healthy_Leaf"],
+  "Healthy Nut": baseData["Healthy_Nut"],
+  "Healthy Trunk": baseData["Healthy_Trunk"],
+  "Healthy Foot": baseData["healthy_foot"],
+  "Koleroga (Mahali)": baseData["Mahali_Koleroga"],
+  "Mahali Koleroga": baseData["Mahali_Koleroga"],
+  "Stem Bleeding": baseData["Stem_bleeding"],
+  "Bud Borer": baseData["bud borer"],
+  "Stem Cracking": baseData["stem cracking"],
+  "Yellow Leaf Disease": baseData["yellow leaf disease"],
+};
+
+export default diseaseData;
