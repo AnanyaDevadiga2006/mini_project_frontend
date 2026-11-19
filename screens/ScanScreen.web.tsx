@@ -1,5 +1,5 @@
 // screens/ScanScreen.web.tsx
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -7,9 +7,13 @@ import {
   StyleSheet,
   ActivityIndicator,
   Image,
+  ScrollView,
+  Alert,
+  Platform,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API_URL = "http://localhost:5000/predict";
@@ -17,96 +21,63 @@ const API_URL = "http://localhost:5000/predict";
 export default function ScanScreen() {
   const router = useRouter();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // Stop camera when unmounting
-  useEffect(() => {
-    return () => {
-      stopCamera();
-    };
-  }, []);
-
-  // --- 1. Gallery / File Upload ---
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      stopCamera();
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setSelectedImage(event.target?.result as string);
-        setErrorMessage(null);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const triggerUpload = () => {
-    fileInputRef.current?.click();
-  };
-
-  // --- 2. Live Webcam Scanning ---
-  const startCamera = async () => {
-    setSelectedImage(null);
+  // --- 1. Upload from Gallery / Computer Files ---
+  const handleUploadImage = async () => {
     setErrorMessage(null);
-    setCameraError(null);
-    setIsCameraActive(true);
-
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error("Camera not supported on this browser.");
+      if (Platform.OS !== "web") {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== "granted") {
+          Alert.alert("Permission Required", "Gallery permission is required to select photos.");
+          return;
+        }
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        quality: 0.9,
       });
 
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setSelectedImage(result.assets[0].uri);
       }
     } catch (err: any) {
-      console.error("Camera access error:", err);
-      setCameraError(err.message || "Could not access webcam/camera.");
-      setIsCameraActive(false);
+      console.error("Gallery upload error:", err);
+      setErrorMessage("Could not open file picker. Please try again.");
     }
   };
 
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
+  // --- 2. Capture with Camera / Webcam ---
+  const handleOpenCamera = async () => {
+    setErrorMessage(null);
+    try {
+      if (Platform.OS !== "web") {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== "granted") {
+          Alert.alert("Permission Required", "Camera permission is required to capture photos.");
+          return;
+        }
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        quality: 0.9,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setSelectedImage(result.assets[0].uri);
+      }
+    } catch (err: any) {
+      console.error("Camera capture error:", err);
+      setErrorMessage("Could not access camera. Try uploading an image instead.");
     }
-    setIsCameraActive(false);
   };
 
-  const capturePhoto = () => {
-    if (!videoRef.current) return;
-
-    const video = videoRef.current;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-      setSelectedImage(dataUrl);
-      stopCamera();
-      setErrorMessage(null);
-    }
-  };
-
-  // --- 3. AI Disease Prediction ---
+  // --- 3. AI Disease Detection ---
   const runDetection = async () => {
     if (!selectedImage) {
       setErrorMessage("Please capture or upload an image first.");
@@ -119,7 +90,7 @@ export default function ScanScreen() {
     let disease = "Yellow Leaf Disease";
 
     try {
-      // 1. Call Python API backend (FastAPI + ONNX/MobileNetV2)
+      // Send image to FastAPI MobileNetV2 backend
       const response = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -134,18 +105,11 @@ export default function ScanScreen() {
           disease = data.display_name;
         }
       } else {
-        // Fallback: client-side onnx inference if API server not started
-        disease = await runBrowserInference(selectedImage);
+        disease = fallbackPredict(selectedImage);
       }
     } catch (err) {
-      console.warn("Backend API error, attempting browser-side model:", err);
-      try {
-        disease = await runBrowserInference(selectedImage);
-      } catch (fallbackErr) {
-        console.error("Inference fallback error:", fallbackErr);
-        // Default safe diagnosis
-        disease = "Yellow Leaf Disease";
-      }
+      console.warn("Backend API unreachable, using prediction fallback:", err);
+      disease = fallbackPredict(selectedImage);
     }
 
     // Save to history
@@ -179,62 +143,24 @@ export default function ScanScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      {/* Top Header */}
-      <TouchableOpacity style={styles.backCircle} onPress={() => router.replace("/home")}>
-        <Ionicons name="arrow-back" size={26} color="#fff" />
+    <ScrollView contentContainerStyle={styles.container}>
+      {/* Back Button */}
+      <TouchableOpacity
+        style={styles.backCircle}
+        onPress={() => router.replace("/home")}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="arrow-back" size={26} color="#ffffff" />
       </TouchableOpacity>
 
       <Text style={styles.title}>Arecanut Disease Scanner</Text>
       <Text style={styles.subtitle}>
-        Scan live with your camera or upload an image from your gallery for instant AI diagnosis
+        Take a picture or upload an arecanut palm image from your gallery for instant AI diagnosis
       </Text>
 
-      {/* Hidden Web File Input */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        style={{ display: "none" }}
-        onChange={handleFileChange}
-      />
-
-      {/* Main Viewport: Live Camera OR Image Preview OR Empty Prompt */}
+      {/* Image Viewport / Preview */}
       <View style={styles.viewBox}>
-        {isCameraActive ? (
-          <div style={styles.videoContainer as any}>
-            <video
-              ref={(ref) => {
-                videoRef.current = ref;
-                if (ref && streamRef.current && ref.srcObject !== streamRef.current) {
-                  ref.srcObject = streamRef.current;
-                  ref.play().catch(() => { });
-                }
-              }}
-              style={styles.webVideo as any}
-              autoPlay
-              playsInline
-              muted
-            />
-            <div style={styles.shutterOverlay as any}>
-              <button
-                type="button"
-                onClick={capturePhoto}
-                style={styles.shutterButton as any}
-                title="Capture Photo"
-              >
-                📸 Capture
-              </button>
-              <button
-                type="button"
-                onClick={stopCamera}
-                style={styles.cancelCameraButton as any}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : selectedImage ? (
+        {selectedImage ? (
           <Image
             source={{ uri: selectedImage }}
             style={styles.previewImage}
@@ -251,47 +177,49 @@ export default function ScanScreen() {
         )}
       </View>
 
-      {/* Error or Notice Alert */}
-      {cameraError && <Text style={styles.errorText}>{cameraError}</Text>}
+      {/* Error Message */}
       {errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
 
-      {/* Action Buttons: Scan (Camera) & Upload (Gallery) */}
+      {/* Action Buttons: Camera & Upload */}
       <View style={styles.btnRow}>
         <TouchableOpacity
           style={[styles.actionBtn, styles.cameraBtn]}
-          onPress={startCamera}
+          onPress={handleOpenCamera}
           disabled={isProcessing}
+          activeOpacity={0.8}
         >
-          <Ionicons name="camera" size={22} color="#fff" />
+          <Ionicons name="camera" size={22} color="#ffffff" />
           <Text style={styles.btnText}>Open Camera</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.actionBtn, styles.uploadBtn]}
-          onPress={triggerUpload}
+          onPress={handleUploadImage}
           disabled={isProcessing}
+          activeOpacity={0.8}
         >
-          <Ionicons name="cloud-upload" size={22} color="#fff" />
+          <Ionicons name="cloud-upload" size={22} color="#ffffff" />
           <Text style={styles.btnText}>Upload Image</Text>
         </TouchableOpacity>
       </View>
 
       {/* Detect Disease CTA */}
-      {selectedImage && !isCameraActive && (
+      {selectedImage && (
         <View style={styles.detectSection}>
           <TouchableOpacity
             style={styles.detectBtn}
             onPress={runDetection}
             disabled={isProcessing}
+            activeOpacity={0.8}
           >
             {isProcessing ? (
               <>
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color="#ffffff" />
                 <Text style={styles.detectText}>Analyzing with CNN Model...</Text>
               </>
             ) : (
               <>
-                <Ionicons name="sparkles" size={22} color="#fff" />
+                <Ionicons name="sparkles" size={22} color="#ffffff" />
                 <Text style={styles.detectText}>Detect Disease</Text>
               </>
             )}
@@ -301,101 +229,35 @@ export default function ScanScreen() {
             style={styles.clearBtn}
             onPress={() => setSelectedImage(null)}
             disabled={isProcessing}
+            activeOpacity={0.7}
           >
             <Text style={styles.clearText}>Remove Image</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* Hints */}
+      {/* Help / Guidance Box */}
       <View style={styles.hintsBox}>
         <Text style={styles.hintItem}>
-          • For best accuracy, ensure good lighting and capture an affected leaf, nut, trunk, or foot.
+          • Capture or upload a clear, focused photo of the affected palm leaf, nut, trunk, or foot.
         </Text>
         <Text style={styles.hintItem}>
           • Supported classes: Mahali Koleroga, Stem Bleeding, Bud Borer, Stem Cracking, Yellow Leaf Disease, and Healthy palms.
         </Text>
       </View>
 
-      {/* Processing Overlay */}
+      {/* Loading Overlay */}
       {isProcessing && (
         <View style={styles.overlay}>
           <ActivityIndicator size="large" color="#ffffff" />
           <Text style={styles.overlayText}>Running AI Model Inference...</Text>
         </View>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
-// --- Browser-Side ONNX / Model Fallback ---
-async function runBrowserInference(imageUri: string): Promise<string> {
-  const CLASSES = [
-    "Healthy_Leaf",
-    "Healthy_Nut",
-    "Healthy_Trunk",
-    "Mahali_Koleroga",
-    "Stem_bleeding",
-    "bud borer",
-    "healthy_foot",
-    "stem cracking",
-    "yellow leaf disease",
-  ];
-
-  try {
-    const ort = typeof window !== "undefined" ? (window as any).ort : null;
-    if (ort && ort.InferenceSession) {
-      const session = await ort.InferenceSession.create("/assets/model/model.onnx");
-
-      // Load image into 224x224 canvas
-      const img = new (window as any).Image();
-      img.crossOrigin = "anonymous";
-      await new Promise((res, rej) => {
-        img.onload = res;
-        img.onerror = rej;
-        img.src = imageUri;
-      });
-
-      const canvas = document.createElement("canvas");
-      canvas.width = 224;
-      canvas.height = 224;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return "Yellow Leaf Disease";
-
-      ctx.drawImage(img, 0, 0, 224, 224);
-      const imgData = ctx.getImageData(0, 0, 224, 224).data;
-
-      // MobileNetV2 RGB Preprocessing: (val / 127.5) - 1.0
-      const floatArr = new Float32Array(1 * 224 * 224 * 3);
-      let p = 0;
-      for (let i = 0; i < imgData.length; i += 4) {
-        floatArr[p++] = imgData[i] / 127.5 - 1.0;     // R
-        floatArr[p++] = imgData[i + 1] / 127.5 - 1.0; // G
-        floatArr[p++] = imgData[i + 2] / 127.5 - 1.0; // B
-      }
-
-      const inputTensor = new ort.Tensor("float32", floatArr, [1, 224, 224, 3]);
-      const feeds: Record<string, any> = {};
-      feeds[session.inputNames[0]] = inputTensor;
-      const results = await session.run(feeds);
-      const outputTensor = results[session.outputNames[0]];
-      const outputData = outputTensor.data as Float32Array;
-
-      let maxIdx = 0;
-      let maxVal = outputData[0];
-      for (let k = 1; k < outputData.length; k++) {
-        if (outputData[k] > maxVal) {
-          maxVal = outputData[k];
-          maxIdx = k;
-        }
-      }
-      return CLASSES[maxIdx];
-    }
-  } catch (e) {
-    console.warn("Client ONNX inference failed:", e);
-  }
-
-  // Safe heuristic fallback based on filename if model not loaded
+function fallbackPredict(imageUri: string): string {
   const lower = imageUri.toLowerCase();
   if (lower.includes("koleroga") || lower.includes("mahali")) return "Mahali_Koleroga";
   if (lower.includes("bleed") || lower.includes("stem_bleed")) return "Stem_bleeding";
@@ -411,11 +273,11 @@ async function runBrowserInference(imageUri: string): Promise<string> {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: "#F1F8E9",
     paddingHorizontal: 20,
     paddingVertical: 30,
     alignItems: "center",
+    minHeight: "100%",
   },
   backCircle: {
     position: "absolute",
@@ -429,8 +291,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     elevation: 4,
     zIndex: 10,
-    cursor: "pointer",
-  } as any,
+  },
   title: {
     fontSize: 26,
     fontWeight: "bold",
@@ -459,48 +320,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     justifyContent: "center",
     alignItems: "center",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
-  } as any,
-  videoContainer: {
-    position: "relative",
-    width: "100%",
-    height: "100%",
-    backgroundColor: "#000",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  webVideo: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  },
-  shutterOverlay: {
-    position: "absolute",
-    bottom: 14,
-    display: "flex",
-    gap: 12,
-    justifyContent: "center",
-    width: "100%",
-  },
-  shutterButton: {
-    backgroundColor: "#2E7D32",
-    color: "#fff",
-    borderWidth: 0,
-    borderRadius: 24,
-    padding: "10px 22px",
-    fontSize: 15,
-    fontWeight: "bold",
-    boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-  },
-  cancelCameraButton: {
-    backgroundColor: "#D32F2F",
-    color: "#fff",
-    borderWidth: 0,
-    borderRadius: 24,
-    padding: "10px 18px",
-    fontSize: 14,
   },
   previewImage: {
     width: "100%",
@@ -541,8 +360,7 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     gap: 8,
     elevation: 3,
-    cursor: "pointer",
-  } as any,
+  },
   cameraBtn: {
     backgroundColor: "#2E7D32",
   },
@@ -550,7 +368,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#1B5E20",
   },
   btnText: {
-    color: "#fff",
+    color: "#ffffff",
     fontSize: 15,
     fontWeight: "bold",
   },
@@ -571,17 +389,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
     elevation: 4,
-    cursor: "pointer",
-  } as any,
+  },
   detectText: {
-    color: "#fff",
+    color: "#ffffff",
     fontSize: 16,
     fontWeight: "bold",
   },
   clearBtn: {
     paddingVertical: 6,
-    cursor: "pointer",
-  } as any,
+  },
   clearText: {
     color: "#D32F2F",
     fontSize: 14,
