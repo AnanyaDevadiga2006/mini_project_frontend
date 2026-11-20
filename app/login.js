@@ -41,7 +41,7 @@ export default function Login() {
 
       {stage === "phone" ? (
         <>
-          <Text style={styles.label}>Login through OTP</Text>
+          <Text style={styles.label}>Login through OTP(enter fake mobile number)</Text>
           <TextInput
             style={styles.input}
             keyboardType="phone-pad"
@@ -54,7 +54,7 @@ export default function Login() {
         </>
       ) : (
         <>
-          <Text style={styles.label}>Enter OTP</Text>
+          <Text style={styles.label}>Enter OTP(enter: 123456)</Text>
           <TextInput
             style={styles.input}
             keyboardType="number-pad"
